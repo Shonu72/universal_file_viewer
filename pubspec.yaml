@@ -28,9 +28,12 @@ dependencies:
   http: ^1.6.0
   flutter_markdown_plus: ^1.0.12
   material_ui: ^1.11.1
+  cupertino_ui: ^1.0.0
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   flutter_lints: ^6.0.0
 

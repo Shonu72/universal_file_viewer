@@ -66,6 +66,18 @@ FileType? detectFileType(String path) {
 
 bool supportedFile(String path) => detectFileType(path) != null;
 
+/// Whether the file at [path] is a formatted document that is stored as text,
+/// such as HTML or RTF.
+///
+/// These would show up as raw source code in a text viewer.
+bool isMarkupFile(String path) => const <String>{
+  '.rtf',
+  '.html',
+  '.htm',
+  '.xhtml',
+  '.svg',
+}.contains(p.extension(path).toLowerCase());
+
 /// Guesses whether the local file at [path] is a text file by reading its
 /// first [sampleSize] bytes.
 ///

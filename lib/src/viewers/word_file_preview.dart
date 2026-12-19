@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:archive/archive.dart';
+import 'package:universal_file_viewer/src/core/readable_color.dart';
 import 'package:xml/xml.dart';
 
 /// A widget that displays the contents of a Docx file as HTML.
@@ -20,14 +21,16 @@ class DocxToFlutter extends StatefulWidget {
   final Color backgroundColor;
 
   /// Foreground color of the error text.
-  final Color errorTextColor;
+  ///
+  /// Defaults to black or white, whichever is readable on [backgroundColor].
+  final Color? errorTextColor;
 
   /// Creates a [DocxToFlutter] widget.
   const DocxToFlutter({
     super.key,
     required this.file,
     this.backgroundColor = Colors.white,
-    this.errorTextColor = Colors.black,
+    this.errorTextColor,
     this.padding = const EdgeInsets.only(bottom: 68),
   });
 
@@ -44,7 +47,8 @@ class DocxToFlutterState extends State<DocxToFlutter> {
     super.initState();
     _transformationController = TransformationController();
     _docScrollCtrl = ScrollController();
-    _loadDocument = DocxExtractor().renderLayout(widget.file);
+    _loadDocument = DocxExtractor(errorTextColor: widget.errorTextColor)
+        .renderLayout(widget.file);
   }
 
   late final TransformationController _transformationController;
@@ -61,8 +65,9 @@ class DocxToFlutterState extends State<DocxToFlutter> {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: DefaultTextStyle(
-        style: TextStyle(color: widget.errorTextColor),
+      // Keep the app's font for the text that has no style of its own.
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: readableColorOn(widget.backgroundColor)),
         child: Container(
           color: widget.backgroundColor,
           child: FutureBuilder<List<Widget>>(
@@ -112,7 +117,12 @@ class DocxToFlutterState extends State<DocxToFlutter> {
                       ),
                     );
                   } else if (snapshot.hasError) {
-                    return const Center(child: Text("Error rendering layout"));
+                    return Center(
+                      child: Text(
+                        "Error rendering layout",
+                        style: TextStyle(color: widget.errorTextColor),
+                      ),
+                    );
                   } else {
                     return const CircularProgressIndicator.adaptive();
                   }
@@ -126,6 +136,12 @@ class DocxToFlutterState extends State<DocxToFlutter> {
 
 /// DocxExtractor contains the logic for extract the Docx annotations to parse it into Flutter widgets
 class DocxExtractor {
+  /// Color of the message shown when the document can't be opened.
+  final Color? errorTextColor;
+
+  /// Creates a [DocxExtractor].
+  DocxExtractor({this.errorTextColor});
+
   final Map<String, Map<int, String>> _numberingDefinitions =
       <String, Map<int, String>>{};
   final Map<String, Map<String, TextStyle?>> _documentStyles =
@@ -206,7 +222,10 @@ class DocxExtractor {
       // Handle error, log it or provide a fallback widget
 
       return <Widget>[
-        const Text('Error opening the document'),
+        Text(
+          'Error opening the document',
+          style: TextStyle(color: errorTextColor),
+        ),
       ]; // Fallback widget in case of error
     }
   }

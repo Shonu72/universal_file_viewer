@@ -4,11 +4,12 @@ Thanks to [@heckmon](https://github.com/heckmon) for contributing to this releas
 
 - **Requires Flutter 3.50 / Dart 3.14 or later**, because of the `pdfrx` 3 upgrade.
 - Migrated from `package:flutter/material.dart` to the official `material_ui` package. Apps that still use `flutter/material.dart` keep working, but the viewer won't pick up their theme.
-- Fixed layout errors in the DOCX and text viewers, including when the viewer is placed inside a `Column` or a scroll view.
+- Fixed layout errors in the DOCX and text viewers, including when the viewer is placed inside a `Column` or a scroll view. Viewers that scroll take 60% of the screen height there; wrap the viewer in an `Expanded` or a `SizedBox` to choose its height.
 - Fixed the DOCX scrollbar, and made long text files scroll and their text selectable.
-- Added preview of text files with unknown extensions (such as `.log` or `.json`) by checking their content.
+- Added preview of text files with unknown extensions (such as `.log` or `.json`) by checking their content. Formatted documents such as `.html` and `.rtf`, and files over 50 MB, still offer "Open in external app".
+- Long text files are laid out in blocks, so opening them no longer freezes the app.
 - Added more image types (`.webp`, `.wbmp`, `.ico`, `.tif`, `.heic`, `.heif`, `.avif`), with an "Open in external app" fallback when the device can't decode them.
-- Added `unsupportedBackgroundColor`, `errorTextColor` and `openExternalAppButtonStyle` options.
+- Added `unsupportedBackgroundColor`, `errorTextColor` and `openExternalAppButtonStyle` options. By default, messages use `backgroundColor` with black or white text, whichever is readable.
 
 ## 0.1.7
 

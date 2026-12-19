@@ -37,8 +37,7 @@ void main() {
   testWidgets('renders text inside a scroll view', (WidgetTester tester) async {
     final Directory dir = Directory.systemTemp.createTempSync('ufv_test');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final File file = File('${dir.path}/notes.txt')
-      ..writeAsStringSync('hello');
+    final File file = File('${dir.path}/notes.txt')..writeAsStringSync('hello');
 
     await tester.runAsync(() async {
       await tester.pumpWidget(

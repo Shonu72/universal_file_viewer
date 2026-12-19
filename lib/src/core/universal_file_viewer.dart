@@ -7,15 +7,28 @@ import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:universal_file_viewer/src/core/file_type_detector.dart';
+import 'package:universal_file_viewer/src/core/readable_color.dart';
+import 'package:universal_file_viewer/src/core/viewer_localizations.dart';
 import 'package:universal_file_viewer/src/services/remote_file_service.dart';
 import 'package:universal_file_viewer/src/viewers/excel_csv_file_preview.dart';
 import 'package:universal_file_viewer/src/viewers/md_file_preview.dart';
 import 'package:universal_file_viewer/src/viewers/txt_file_preview.dart';
 import 'package:universal_file_viewer/src/viewers/video_player_preview.dart';
 import 'package:universal_file_viewer/src/viewers/word_file_preview.dart';
+import 'package:universal_file_viewer/src/widgets/fill_box.dart';
 
 typedef _ResolvedFile = ({File file, FileType? type});
 
+/// Text files with an unknown extension are only previewed up to this size,
+/// since the whole file is loaded into memory.
+const int _maxUnknownTextBytes = 50 * 1024 * 1024;
+
+/// Previews a local or remote file.
+///
+/// Documents, text and spreadsheets scroll on their own and fill the available
+/// space. Where the height is unbounded, such as directly inside a [Column] or
+/// a scroll view, they take 60% of the screen height. Wrap the viewer in an
+/// [Expanded] or a [SizedBox] to choose its height.
 class UniversalFileViewer extends StatefulWidget {
   /// The file that gets opened in the [UniversalFileViewer].
   /// Should be an instance of the [File] class.
@@ -31,10 +44,14 @@ class UniversalFileViewer extends StatefulWidget {
   final Color backgroundColor;
 
   /// The background color of the unsupported file window.
-  final Color unsupportedBackgroundColor;
+  ///
+  /// Defaults to [backgroundColor].
+  final Color? unsupportedBackgroundColor;
 
   /// The color of the text shown when a file can't be previewed.
-  final Color errorTextColor;
+  ///
+  /// Defaults to black or white, whichever is readable on the background.
+  final Color? errorTextColor;
 
   /// The styling options for the "Open in external app button".
   final ButtonStyle? openExternalAppButtonStyle;
@@ -44,8 +61,8 @@ class UniversalFileViewer extends StatefulWidget {
     required File file,
     this.padding,
     this.backgroundColor = Colors.white,
-    this.unsupportedBackgroundColor = Colors.white,
-    this.errorTextColor = Colors.black,
+    this.unsupportedBackgroundColor,
+    this.errorTextColor,
     this.openExternalAppButtonStyle,
   }) : file = file,
        fileUrl = null;
@@ -55,8 +72,8 @@ class UniversalFileViewer extends StatefulWidget {
     required String fileUrl,
     this.padding,
     this.backgroundColor = Colors.white,
-    this.unsupportedBackgroundColor = Colors.white,
-    this.errorTextColor = Colors.black,
+    this.unsupportedBackgroundColor,
+    this.errorTextColor,
     this.openExternalAppButtonStyle,
   }) : file = null,
        fileUrl = fileUrl;
@@ -102,8 +119,22 @@ class _UniversalFileViewerState extends State<UniversalFileViewer> {
     final FileType? type =
         detectFileType(source) ??
         detectFileType(file.path) ??
-        (isTextFile(file.path) ? FileType.text : null);
+        (_canPreviewAsText(file) ? FileType.text : null);
     return (file: file, type: type);
+  }
+
+  bool _canPreviewAsText(File file) =>
+      !isMarkupFile(file.path) &&
+      isTextFile(file.path) &&
+      file.lengthSync() <= _maxUnknownTextBytes;
+
+  /// Gives the viewers that scroll on their own a finite size.
+  Widget _fill(Widget viewer) {
+    final Size screen = MediaQuery.sizeOf(context);
+    return FillBox(
+      fallbackSize: Size(screen.width, screen.height * 0.6),
+      child: viewer,
+    );
   }
 
   void _showMessage(String message) {
@@ -145,24 +176,21 @@ class _UniversalFileViewerState extends State<UniversalFileViewer> {
   }
 
   Widget _unsupportedView(String message, {VoidCallback? onOpenExternal}) {
+    final Color background =
+        widget.unsupportedBackgroundColor ?? widget.backgroundColor;
+    final TextStyle textStyle = TextStyle(
+      color: widget.errorTextColor ?? readableColorOn(background),
+    );
     return Container(
       padding: widget.padding,
-      color: widget.unsupportedBackgroundColor,
+      color: background,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: widget.errorTextColor),
-            ),
+            Text(message, textAlign: TextAlign.center, style: textStyle),
             if (_openError != null)
-              Text(
-                _openError!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: widget.errorTextColor),
-              ),
+              Text(_openError!, textAlign: TextAlign.center, style: textStyle),
             if (onOpenExternal != null) ...<Widget>[
               const SizedBox(height: 12),
               ElevatedButton.icon(
@@ -209,9 +237,8 @@ class _UniversalFileViewerState extends State<UniversalFileViewer> {
           child: VideoPlayerWidget(file: file),
         );
       case FileType.pdf:
-        return PdfViewer.file(
-          file.path,
-          params: const PdfViewerParams(),
+        return _fill(
+          PdfViewer.file(file.path, params: const PdfViewerParams()),
         );
       case FileType.word:
         if (p.extension(file.path).toLowerCase() == '.doc') {
@@ -220,23 +247,27 @@ class _UniversalFileViewerState extends State<UniversalFileViewer> {
             onOpenExternal: () => _openInExternalApp(file),
           );
         }
-        return DocxToFlutter(
-          file: file,
-          padding: widget.padding,
-          backgroundColor: widget.backgroundColor,
-          errorTextColor: widget.errorTextColor,
+        return _fill(
+          DocxToFlutter(
+            file: file,
+            padding: widget.padding,
+            backgroundColor: widget.backgroundColor,
+            errorTextColor: widget.errorTextColor,
+          ),
         );
       case FileType.excel:
       case FileType.csv:
-        return ExcelCSVPreviewScreen(
-          file: file,
-          padding: widget.padding,
-          backgroundColor: widget.backgroundColor,
+        return _fill(
+          ExcelCSVPreviewScreen(
+            file: file,
+            padding: widget.padding,
+            backgroundColor: widget.backgroundColor,
+          ),
         );
       case FileType.text:
-        return TxtPreviewScreen(file: file, padding: widget.padding);
+        return _fill(TxtPreviewScreen(file: file, padding: widget.padding));
       case FileType.md:
-        return MdPreviewScreen(file: file, padding: widget.padding);
+        return _fill(MdPreviewScreen(file: file, padding: widget.padding));
       case FileType.ppt:
         return _unsupportedView(
           'PowerPoint inline preview is not supported yet.',
@@ -270,39 +301,8 @@ class _UniversalFileViewerState extends State<UniversalFileViewer> {
 
   @override
   Widget build(BuildContext context) {
-    Widget content = ColoredBox(
-      color: widget.backgroundColor,
-      child: _buildContent(),
-    );
-
-    // Apps that still use the legacy `package:flutter/material.dart` don't
-    // provide the localizations that material_ui's data table needs.
-    if (Localizations.maybeLocaleOf(context) != null &&
-        Localizations.of<MaterialLocalizations>(
-              context,
-              MaterialLocalizations,
-            ) ==
-            null) {
-      content = Localizations.override(
-        context: context,
-        delegates: const <LocalizationsDelegate<dynamic>>[
-          DefaultMaterialLocalizations.delegate,
-        ],
-        child: content,
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        // The viewers scroll on their own, so they need a finite height even
-        // when placed inside a Column or another scroll view.
-        return constraints.hasBoundedHeight
-            ? content
-            : SizedBox(
-                height: MediaQuery.sizeOf(context).height,
-                child: content,
-              );
-      },
+    return ViewerLocalizations(
+      child: ColoredBox(color: widget.backgroundColor, child: _buildContent()),
     );
   }
 }

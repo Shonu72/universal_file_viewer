@@ -113,6 +113,15 @@ class RemoteFileService {
         return '.txt';
       case 'text/markdown':
         return '.md';
+      case 'text/html':
+        return '.html';
+      case 'application/xhtml+xml':
+        return '.xhtml';
+      case 'application/rtf':
+      case 'text/rtf':
+        return '.rtf';
+      case 'image/svg+xml':
+        return '.svg';
       default:
         return null;
     }
