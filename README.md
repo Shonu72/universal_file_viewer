@@ -12,11 +12,10 @@ UniversalFileViewer is a Flutter package to preview common file types from local
 - External app fallback for unsupported types
 
 ## Installation
-Add this package to your `pubspec.yaml`:
+Run this in your project folder to add the latest version to your `pubspec.yaml`:
 
-```yaml
-dependencies:
-  universal_file_viewer: latest_version
+```sh
+flutter pub add universal_file_viewer
 ```
 
 ## Usage
