@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -48,40 +49,41 @@ class TxtPreviewScreenState extends State<TxtPreviewScreen> {
   /// Reads the TXT file at [file] and updates [txtData] with the data.
   Future<String> readTxtFile(File file) async {
     try {
-      return await file.readAsString();
+      // Tolerate other encodings such as Latin-1 instead of failing.
+      return utf8.decode(await file.readAsBytes(), allowMalformed: true);
     } catch (e) {
       debugPrint("Error reading TXT file: $e");
       rethrow;
     }
   }
 
-  @override
-  /// Builds a widget that displays the TXT file at [widget.file].
+  /// Builds a scrollable, selectable view of the TXT file at [widget.file].
   ///
-  /// The widget displays the TXT file in a table. The table is horizontally
-  /// scrollable, and the cells are vertically scrollable. The table is also
-  /// horizontally scrollable, so that the user can scroll through the entire
-  /// file even if it is wider than the screen.
-  ///
-  /// If the TXT file fails to load, a [Text] widget with the error message is
-  /// displayed instead.
+  /// If the file fails to load, the error message is displayed instead.
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<String>(
-      future: txtData,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator.adaptive());
-        }
-        if (snapshot.hasError) {
-          return Center(child: Text('Unable to read file:\n${snapshot.error}'));
-        }
+    return Scaffold(
+      body: FutureBuilder<String>(
+        future: txtData,
+        builder: (BuildContext context, AsyncSnapshot<String> snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator.adaptive());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Text('Unable to read file:\n${snapshot.error}'),
+            );
+          }
 
-        return SingleChildScrollView(
-          padding: widget.padding ?? const EdgeInsets.only(bottom: 68),
-          child: SelectableText(snapshot.data ?? 'No Data Loaded'),
-        );
-      },
+          return SingleChildScrollView(
+            padding: widget.padding ?? const EdgeInsets.only(bottom: 68),
+            child: SizedBox(
+              width: double.infinity,
+              child: SelectableText(snapshot.requireData),
+            ),
+          );
+        },
+      ),
     );
   }
 }

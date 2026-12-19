@@ -20,14 +20,14 @@ class DocxToFlutter extends StatefulWidget {
   final Color backgroundColor;
 
   /// Foreground color of the error text.
-  final Color errorTextforegroundColor;
+  final Color errorTextColor;
 
   /// Creates a [DocxToFlutter] widget.
   const DocxToFlutter({
     super.key,
     required this.file,
     this.backgroundColor = Colors.white,
-    this.errorTextforegroundColor = Colors.black,
+    this.errorTextColor = Colors.black,
     this.padding = const EdgeInsets.only(bottom: 68),
   });
 
@@ -54,6 +54,7 @@ class DocxToFlutterState extends State<DocxToFlutter> {
   @override
   void dispose() {
     _transformationController.dispose();
+    _docScrollCtrl.dispose();
     super.dispose();
   }
 
@@ -61,7 +62,7 @@ class DocxToFlutterState extends State<DocxToFlutter> {
   Widget build(BuildContext context) {
     return Center(
       child: DefaultTextStyle(
-        style: TextStyle(color: widget.errorTextforegroundColor),
+        style: TextStyle(color: widget.errorTextColor),
         child: Container(
           color: widget.backgroundColor,
           child: FutureBuilder<List<Widget>>(
@@ -97,7 +98,6 @@ class DocxToFlutterState extends State<DocxToFlutter> {
                           child: Scrollbar(
                             controller: _docScrollCtrl,
                             child: ListView.builder(
-                              shrinkWrap: true,
                               controller: _docScrollCtrl,
                               padding: widget.padding,
                               itemCount: snapshot.requireData.length,

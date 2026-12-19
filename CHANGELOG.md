@@ -1,3 +1,15 @@
+## 0.2.0
+
+Thanks to [@heckmon](https://github.com/heckmon) for contributing to this release.
+
+- **Requires Flutter 3.50 / Dart 3.14 or later**, because of the `pdfrx` 3 upgrade.
+- Migrated from `package:flutter/material.dart` to the official `material_ui` package. Apps that still use `flutter/material.dart` keep working, but the viewer won't pick up their theme.
+- Fixed layout errors in the DOCX and text viewers, including when the viewer is placed inside a `Column` or a scroll view.
+- Fixed the DOCX scrollbar, and made long text files scroll and their text selectable.
+- Added preview of text files with unknown extensions (such as `.log` or `.json`) by checking their content.
+- Added more image types (`.webp`, `.wbmp`, `.ico`, `.tif`, `.heic`, `.heif`, `.avif`), with an "Open in external app" fallback when the device can't decode them.
+- Added `unsupportedBackgroundColor`, `errorTextColor` and `openExternalAppButtonStyle` options.
+
 ## 0.1.7
 
 - Security update: Removed unauthorized Xcode build rules and script phases from example iOS and macOS project configurations.

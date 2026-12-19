@@ -5,7 +5,8 @@ homepage: https://github.com/Shonu72/
 repository: https://github.com/Shonu72/universal_file_viewer
 
 environment:
-  sdk: ">=3.13.0 <4.0.0"
+  sdk: ">=3.14.0 <4.0.0"
+  flutter: ">=3.50.0"
 
 platforms:
   android:
@@ -13,7 +14,9 @@ platforms:
   macos:
 
 dependencies:
-  flutter: { sdk: flutter }
+  flutter:
+    sdk: flutter
+
   open_file: ^4.0.0
   video_player: ^2.14.1
   pdfrx: ^3.2.0
@@ -24,7 +27,7 @@ dependencies:
   xml: ^7.0.1
   http: ^1.6.0
   flutter_markdown_plus: ^1.0.12
-  material_ui: any
+  material_ui: ^1.11.1
 
 dev_dependencies:
   flutter_test:

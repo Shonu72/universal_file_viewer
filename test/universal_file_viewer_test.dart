@@ -23,5 +23,12 @@ void main() {
       expect(detectFileType('archive.zip'), isNull);
       expect(supportedFile('archive.zip'), isFalse);
     });
+
+    test('does not read the file system', () {
+      expect(detectFileType('https://example.com/notes.txt'), FileType.text);
+      expect(detectFileType('https://example.com/README.md'), FileType.md);
+      expect(detectFileType('https://example.com/download'), isNull);
+      expect(detectFileType('/missing/README.md'), FileType.md);
+    });
   });
 }

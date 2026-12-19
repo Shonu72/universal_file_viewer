@@ -24,7 +24,7 @@ class ExcelCSVPreviewScreen extends StatefulWidget {
     super.key,
     required this.file,
     this.padding = const EdgeInsets.only(bottom: 68),
-    required this.backgroundColor,
+    this.backgroundColor = Colors.white,
   });
 
   @override

@@ -14,6 +14,8 @@ import 'package:universal_file_viewer/src/viewers/txt_file_preview.dart';
 import 'package:universal_file_viewer/src/viewers/video_player_preview.dart';
 import 'package:universal_file_viewer/src/viewers/word_file_preview.dart';
 
+typedef _ResolvedFile = ({File file, FileType? type});
+
 class UniversalFileViewer extends StatefulWidget {
   /// The file that gets opened in the [UniversalFileViewer].
   /// Should be an instance of the [File] class.
@@ -22,8 +24,8 @@ class UniversalFileViewer extends StatefulWidget {
   /// The url of the remote file to be opened in the [UniversalFileViewer].
   final String? fileUrl;
 
-  /// Add inner padding added within the widget boundary.
-  final EdgeInsets? innerPadding;
+  /// The padding between the edge of the widget and its content.
+  final EdgeInsets? padding;
 
   /// The background color of the widget.
   final Color backgroundColor;
@@ -31,50 +33,48 @@ class UniversalFileViewer extends StatefulWidget {
   /// The background color of the unsupported file window.
   final Color unsupportedBackgroundColor;
 
-  /// The foreground Color of the error text.
-  final Color errorTextforegroundColor;
+  /// The color of the text shown when a file can't be previewed.
+  final Color errorTextColor;
 
   /// The styling options for the "Open in external app button".
   final ButtonStyle? openExternalAppButtonStyle;
 
   const UniversalFileViewer({
     super.key,
-    required this.file,
-    this.innerPadding,
+    required File file,
+    this.padding,
     this.backgroundColor = Colors.white,
     this.unsupportedBackgroundColor = Colors.white,
-    this.errorTextforegroundColor = Colors.black,
+    this.errorTextColor = Colors.black,
     this.openExternalAppButtonStyle,
-  }) : fileUrl = null;
+  }) : file = file,
+       fileUrl = null;
 
   const UniversalFileViewer.remote({
     super.key,
-    required this.fileUrl,
-    this.innerPadding,
+    required String fileUrl,
+    this.padding,
     this.backgroundColor = Colors.white,
     this.unsupportedBackgroundColor = Colors.white,
-    this.errorTextforegroundColor = Colors.black,
+    this.errorTextColor = Colors.black,
     this.openExternalAppButtonStyle,
-  }) : file = null;
+  }) : file = null,
+       fileUrl = fileUrl;
 
   @override
   State<UniversalFileViewer> createState() => _UniversalFileViewerState();
 }
 
 class _UniversalFileViewerState extends State<UniversalFileViewer> {
-  late Future<File> _resolvedFile;
+  late Future<_ResolvedFile> _resolvedFile;
   bool _isOpeningExternal = false;
+  String? _openError;
 
   String? get _sourcePath => widget.file?.path ?? widget.fileUrl;
 
   @override
   void initState() {
     super.initState();
-    if (widget.file != null && widget.fileUrl != null) {
-      throw FlutterError(
-        "Either `file` or `filePath` should be provided, not both.",
-      );
-    }
     _resolvedFile = _resolveFile();
   }
 
@@ -85,41 +85,58 @@ class _UniversalFileViewerState extends State<UniversalFileViewer> {
     final String? oldSource = oldWidget.file?.path ?? oldWidget.fileUrl;
     final String? newSource = _sourcePath;
     if (oldSource != newSource) {
+      _openError = null;
       _resolvedFile = _resolveFile();
     }
   }
 
-  Future<File> _resolveFile() async {
-    if (widget.file != null) {
-      return widget.file!;
-    }
-
-    final String? url = widget.fileUrl;
-    if (url == null || url.isEmpty) {
+  Future<_ResolvedFile> _resolveFile() async {
+    final String? source = _sourcePath;
+    if (source == null || source.isEmpty) {
       throw ArgumentError('No file or URL was provided.');
     }
 
-    return RemoteFileService.resolveToLocalFile(url);
+    final File file =
+        widget.file ?? await RemoteFileService.resolveToLocalFile(source);
+    // Prefer the extension, and only look at the content when it's unknown.
+    final FileType? type =
+        detectFileType(source) ??
+        detectFileType(file.path) ??
+        (isTextFile(file.path) ? FileType.text : null);
+    return (file: file, type: type);
   }
 
-  Future<void> _openInExternalApp({File? file}) async {
-    setState(() => _isOpeningExternal = true);
+  void _showMessage(String message) {
+    // Null when the host app uses the legacy `package:flutter/material.dart`,
+    // whose ScaffoldMessenger is a different class.
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
+    if (messenger != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } else {
+      setState(() => _openError = message);
+    }
+  }
+
+  Future<void> _openInExternalApp(File file) async {
+    setState(() {
+      _isOpeningExternal = true;
+      _openError = null;
+    });
     try {
-      final File target = file ?? await _resolvedFile;
-      final OpenResult result = await OpenFile.open(target.path);
+      final OpenResult result = await OpenFile.open(file.path);
 
       if (!mounted) return;
       if (result.type != ResultType.done) {
         final String message = result.message.isNotEmpty
             ? result.message
             : 'Unable to open file in external app.';
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+        _showMessage(message);
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to open file: $e')));
+      _showMessage('Failed to open file: $e');
     } finally {
       if (mounted) {
         setState(() => _isOpeningExternal = false);
@@ -129,13 +146,23 @@ class _UniversalFileViewerState extends State<UniversalFileViewer> {
 
   Widget _unsupportedView(String message, {VoidCallback? onOpenExternal}) {
     return Container(
-      padding: widget.innerPadding,
+      padding: widget.padding,
       color: widget.unsupportedBackgroundColor,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(message, textAlign: TextAlign.center),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: widget.errorTextColor),
+            ),
+            if (_openError != null)
+              Text(
+                _openError!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: widget.errorTextColor),
+              ),
             if (onOpenExternal != null) ...<Widget>[
               const SizedBox(height: 12),
               ElevatedButton.icon(
@@ -163,13 +190,21 @@ class _UniversalFileViewerState extends State<UniversalFileViewer> {
     switch (type) {
       case FileType.image:
         return Container(
-          padding: widget.innerPadding,
+          padding: widget.padding,
           color: widget.backgroundColor,
-          child: Center(child: Image.file(file)),
+          child: Center(
+            child: Image.file(
+              file,
+              errorBuilder: (_, _, _) => _unsupportedView(
+                'This image format is not supported on this device.',
+                onOpenExternal: () => _openInExternalApp(file),
+              ),
+            ),
+          ),
         );
       case FileType.video:
         return Container(
-          padding: widget.innerPadding,
+          padding: widget.padding,
           color: widget.backgroundColor,
           child: VideoPlayerWidget(file: file),
         );
@@ -182,89 +217,91 @@ class _UniversalFileViewerState extends State<UniversalFileViewer> {
         if (p.extension(file.path).toLowerCase() == '.doc') {
           return _unsupportedView(
             'Legacy .doc preview is not supported yet.',
-            onOpenExternal: () => _openInExternalApp(file: file),
+            onOpenExternal: () => _openInExternalApp(file),
           );
         }
         return DocxToFlutter(
           file: file,
-          padding: widget.innerPadding,
+          padding: widget.padding,
           backgroundColor: widget.backgroundColor,
-          errorTextforegroundColor: widget.errorTextforegroundColor,
+          errorTextColor: widget.errorTextColor,
         );
       case FileType.excel:
       case FileType.csv:
         return ExcelCSVPreviewScreen(
           file: file,
-          padding: widget.innerPadding,
+          padding: widget.padding,
           backgroundColor: widget.backgroundColor,
         );
       case FileType.text:
-        return TxtPreviewScreen(file: file, padding: widget.innerPadding);
+        return TxtPreviewScreen(file: file, padding: widget.padding);
       case FileType.md:
-        return MdPreviewScreen(file: file, padding: widget.innerPadding);
+        return MdPreviewScreen(file: file, padding: widget.padding);
       case FileType.ppt:
         return _unsupportedView(
           'PowerPoint inline preview is not supported yet.',
-          onOpenExternal: () => _openInExternalApp(file: file),
+          onOpenExternal: () => _openInExternalApp(file),
         );
     }
   }
 
+  Widget _buildContent() {
+    return FutureBuilder<_ResolvedFile>(
+      future: _resolvedFile,
+      builder: (BuildContext context, AsyncSnapshot<_ResolvedFile> snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator.adaptive());
+        }
+        if (snapshot.hasError) {
+          return _unsupportedView('Unable to load file:\n${snapshot.error}');
+        }
+
+        final (:File file, :FileType? type) = snapshot.requireData;
+        if (type == null) {
+          return _unsupportedView(
+            'File type not supported.',
+            onOpenExternal: () => _openInExternalApp(file),
+          );
+        }
+        return _buildForType(file, type);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final String? sourcePath = _sourcePath;
-    if (sourcePath == null || sourcePath.isEmpty) {
-      return _unsupportedView('No file selected.');
-    }
+    Widget content = ColoredBox(
+      color: widget.backgroundColor,
+      child: _buildContent(),
+    );
 
-    FileType? type = detectFileType(sourcePath);
-
-    if (type == null && widget.file != null) {
-      return _unsupportedView(
-        'File type not supported.',
-        onOpenExternal: () => _openInExternalApp(),
+    // Apps that still use the legacy `package:flutter/material.dart` don't
+    // provide the localizations that material_ui's data table needs.
+    if (Localizations.maybeLocaleOf(context) != null &&
+        Localizations.of<MaterialLocalizations>(
+              context,
+              MaterialLocalizations,
+            ) ==
+            null) {
+      content = Localizations.override(
+        context: context,
+        delegates: const <LocalizationsDelegate<dynamic>>[
+          DefaultMaterialLocalizations.delegate,
+        ],
+        child: content,
       );
     }
 
     return LayoutBuilder(
-      builder: (context, constraints) {
-        return ConstrainedBox(
-          constraints: constraints,
-          child: Container(
-            color: widget.backgroundColor,
-            child: FutureBuilder<File>(
-              future: _resolvedFile,
-              builder: (BuildContext context, AsyncSnapshot<File> snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(
-                    child: CircularProgressIndicator.adaptive(),
-                  );
-                }
-
-                if (snapshot.hasError) {
-                  return _unsupportedView(
-                    'Unable to load file:\n${snapshot.error}',
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return _unsupportedView('Unable to load file.');
-                }
-
-                final File file = snapshot.requireData;
-                type ??= detectFileType(file.path);
-
-                if (type == null) {
-                  return _unsupportedView(
-                    'File type not supported.',
-                    onOpenExternal: () => _openInExternalApp(file: file),
-                  );
-                }
-
-                return _buildForType(file, type!);
-              },
-            ),
-          ),
-        );
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // The viewers scroll on their own, so they need a finite height even
+        // when placed inside a Column or another scroll view.
+        return constraints.hasBoundedHeight
+            ? content
+            : SizedBox(
+                height: MediaQuery.sizeOf(context).height,
+                child: content,
+              );
       },
     );
   }
