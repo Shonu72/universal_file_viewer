@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 /// A widget that displays a video from the given file path.
@@ -67,7 +67,6 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
   /// Builds the widget tree for the video player.
   @override
-
   /// Builds a video player widget.
   ///
   /// The widget is a [GestureDetector] that wraps a [VideoPlayer] in an
@@ -88,11 +87,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                   ),
                 ),
                 if (!_isPlaying)
-                  const Icon(
-                    Icons.play_arrow,
-                    size: 60,
-                    color: Colors.white,
-                  ),
+                  const Icon(Icons.play_arrow, size: 60, color: Colors.white),
               ],
             )
           : const Center(child: CircularProgressIndicator()),

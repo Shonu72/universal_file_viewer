@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A pure Flutter widget that displays a shimmering loading animation over a child widget.
 class ShimmerWidget extends StatefulWidget {
@@ -90,6 +90,9 @@ class _SlidingGradientTransform extends GradientTransform {
   @override
   Matrix4? transform(Rect bounds, {TextDirection? textDirection}) {
     return Matrix4.translationValues(
-        bounds.width * (slidePercent * 2 - 1), 0, 0);
+      bounds.width * (slidePercent * 2 - 1),
+      0,
+      0,
+    );
   }
 }
