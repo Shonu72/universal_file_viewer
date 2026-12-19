@@ -5,7 +5,7 @@
 import FlutterMacOS
 import Foundation
 
-import file_picker
+import file_picker_darwin
 import open_file_mac
 import path_provider_foundation
 import pdfium_flutter

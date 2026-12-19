@@ -27,16 +27,15 @@ class FileViewerScreen extends StatefulWidget {
 class FileViewerScreenState extends State<FileViewerScreen> {
   String? _filePath;
   final TextEditingController _urlController = TextEditingController(
-    text:
-        'https://raw.githubusercontent.com/flutter/website/main/src/content/assets/images/docs/catalog-widget-placeholder.png',
+    text: 'https://raw.githubusercontent.com/flutter/flutter/master/README.md',
   );
 
   Future<void> _pickFile() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles();
+    final PlatformFile? file = await FilePicker.pickFile();
 
-    if (result != null) {
+    if (file != null) {
       setState(() {
-        _filePath = result.files.single.path;
+        _filePath = file.path;
       });
     }
   }
